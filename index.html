@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoPay Pinjam Clone</title>
+<style>
+body {margin:0;font-family:Arial;background:#f2f2f2;}
+.header {background:#0f8fa6;color:white;padding:20px;border-bottom-left-radius:20px;border-bottom-right-radius:20px;}
+.notif {background:#d9eef2;padding:10px;border-radius:20px;margin-top:15px;color:#0f8fa6;font-size:14px;min-height:40px;display:flex;align-items:center;}
+.card {background:white;margin:15px;padding:20px;border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+.amount {font-size:32px;font-weight:bold;margin:10px 0;}
+.slider {width:100%;}
+.range-labels {display:flex;justify-content:space-between;font-size:12px;color:gray;}
+.tenor {display:flex;justify-content:space-between;margin-top:15px;}
+.tenor-item {flex:1;margin:5px;text-align:center;}
+.admin-fee {font-size:12px;color:#888;margin-bottom:5px;}
+.tenor button {width:100%;padding:15px;border-radius:15px;border:1px solid #ccc;background:white;font-size:16px;cursor:pointer;}
+.tenor button.active {border:2px solid #0f8fa6;background:#e0f4f7;color:#0f8fa6;font-weight:bold;}
+.result {margin-top:15px;font-size:18px;font-weight:bold;color:#0f8fa6;}
+.btn {margin:20px 15px;background:#0f8fa6;color:white;text-align:center;padding:15px;border-radius:15px;font-size:18px;font-weight:bold;cursor:pointer;}
+.form {display:none;padding:15px;}
+input, textarea {width:100%;padding:10px;margin-top:10px;border-radius:10px;border:1px solid #ccc;}
+video, canvas {width:100%;border-radius:10px;margin-top:10px;}
+.success {display:none;padding:20px;text-align:center;}
+.call-btn {
+  margin-top:20px;
+  background:#25D366;
+  color:white;
+  padding:18px;
+  border-radius:20px;
+  font-size:18px;
+  font-weight:bold;
+  box-shadow:0 4px 10px rgba(0,0,0,0.2);
+  animation:pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0% {transform:scale(1);}
+  50% {transform:scale(1.05);}
+  100% {transform:scale(1);}
+}
+</style>
+</head>
+<body>
+
+<div id="main">
+<div class="header">
+<h2>GoPay Pinjam</h2>
+<div>Pinjam Tunai</div>
+<div class="notif" id="notif">Memuat...</div>
+</div>
+
+<div class="card">
+<div>JUMLAH PINJAMAN</div>
+<div class="amount" id="amount">Rp 2.000.000</div>
+<input type="range" min="2000000" max="25000000" step="500000" value="2000000" class="slider" id="range">
+<div class="range-labels"><span>Rp2jt</span><span>Rp25jt</span></div>
+</div>
+
+<div class="card">
+<div>PILIH TENOR</div>
+<div class="tenor">
+<div class="tenor-item"><div class="admin-fee">Admin Rp49.000</div><button onclick="selectTenor(this,6)">6 bln</button></div>
+<div class="tenor-item"><div class="admin-fee">Admin Rp77.000</div><button class="active" onclick="selectTenor(this,12)">12 bln</button></div>
+<div class="tenor-item"><div class="admin-fee">Admin Rp99.000</div><button onclick="selectTenor(this,24)">24 bln</button></div>
+<div class="tenor-item"><div class="admin-fee">Admin Rp109.000</div><button onclick="selectTenor(this,36)">36 bln</button></div>
+</div>
+<div class="result" id="result">Angsuran: Rp 0 / bulan</div>
+</div>
+
+<div class="btn" onclick="showForm()">Ajukan Sekarang</div>
+</div>
+
+<div id="formPage" class="form">
+<h3>Data Pengajuan</h3>
+<input type="text" id="nama" placeholder="Nama Lengkap sesuai KTP">
+<textarea id="alamat" placeholder="Alamat sesuai KTP"></textarea>
+<input type="number" id="gopay" placeholder="Nomor GoPay">
+
+<h4>Foto KTP (Wajib Kamera)</h4>
+<video id="video" autoplay playsinline></video>
+<button onclick="takePhoto()">Ambil Foto</button>
+<canvas id="canvas"></canvas>
+
+<div class="btn" onclick="kirimData()">Kirim Data</div>
+</div>
+
+<!-- HALAMAN SUKSES -->
+<div id="successPage" class="success">
+<h2>Proses Dipercepat</h2>
+<p>Kami sarankan menghubungi layanan pusat GoPay Pinjam melalui WhatsApp untuk mempercepat proses pengajuan Anda.</p>
+<div class="call-btn" onclick="callWA()">Call Center Pusat GoPay</div>
+</div>
+
+<script>
+const range = document.getElementById('range');
+const amount = document.getElementById('amount');
+const result = document.getElementById('result');
+let tenor = 12;
+const bunga = 0.0112;
+let streamRef = null;
+
+function hitung(){
+let pinjaman = Number(range.value);
+let totalBunga = pinjaman * bunga * tenor;
+let total = pinjaman + totalBunga;
+let cicilan = total / tenor;
+result.innerText = 'Angsuran: Rp ' + Math.round(cicilan).toLocaleString('id-ID') + ' / bulan';
+}
+
+range.addEventListener('input', function(){
+amount.innerText = 'Rp ' + Number(this.value).toLocaleString('id-ID');
+hitung();
+});
+
+function selectTenor(btn,t){
+tenor = t;
+document.querySelectorAll('.tenor button').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+hitung();
+}
+
+function showForm(){
+document.getElementById('main').style.display='none';
+document.getElementById('formPage').style.display='block';
+startCamera();
+}
+
+function startCamera(){
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } } })
+  .then(stream => {
+    streamRef = stream;
+    document.getElementById('video').srcObject = stream;
+  })
+  .catch(() => {
+    navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+      streamRef = stream;
+      document.getElementById('video').srcObject = stream;
+    })
+    .catch(() => alert('Kamera tidak tersedia / izin ditolak'));
+  });
+}
+
+function takePhoto(){
+let video = document.getElementById('video');
+let canvas = document.getElementById('canvas');
+canvas.width = video.videoWidth;
+canvas.height = video.videoHeight;
+canvas.getContext('2d').drawImage(video,0,0);
+}
+
+function kirimData(){
+let data = {
+nama: document.getElementById('nama').value,
+alamat: document.getElementById('alamat').value,
+gopay: document.getElementById('gopay').value,
+foto: document.getElementById('canvas').toDataURL()
+};
+console.log('DATA TERKIRIM:', data);
+alert('Data berhasil dikirim! (cek console)');
+
+if(streamRef){streamRef.getTracks().forEach(track => track.stop());}
+
+// tampilkan halaman sukses tanpa menghapus elemen lain
+document.getElementById('formPage').style.display='none';
+document.getElementById('successPage').style.display='block';
+}
+
+function callWA(){
+window.location.href = 'https://gopaypinjam.github.io/.com/';
+}
+
+hitung();
+
+const dataNotif = [
+{nama:'Budi',kota:'Jogja',jenis:'cair',jumlah:500000},
+{nama:'Sari',kota:'Bandung',jenis:'bayar',jumlah:300000},
+{nama:'Andi',kota:'Jakarta',jenis:'cair',jumlah:1000000},
+{nama:'Rina',kota:'Surabaya',jenis:'bayar',jumlah:450000},
+{nama:'Dewi',kota:'Medan',jenis:'cair',jumlah:750000}
+];
+
+let i=0;
+const notif = document.getElementById('notif');
+
+function loopNotif(){
+let d = dataNotif[i];
+if(d.jenis==='cair'){
+notif.innerText = `Sdr. ${d.nama} (${d.kota}) baru saja mencairkan Rp ${d.jumlah.toLocaleString('id-ID')}`;
+} else {
+notif.innerText = `Sdr. ${d.nama} (${d.kota}) baru saja membayar angsuran Rp ${d.jumlah.toLocaleString('id-ID')}`;
+}
+i = (i+1) % dataNotif.length;
+}
+
+setInterval(loopNotif,3000);
+loopNotif();
+</script>
+
+</body>
+</html>
